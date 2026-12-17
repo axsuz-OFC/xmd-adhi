@@ -23,23 +23,18 @@ const app = express();
 app.use(bodyParser.json());
 app.use(express.static(__dirname));
 
-// 🌟 මේක අලුතෙන් එකතු කරන්න
 app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "pair.html"));
 });
 
 const PORT = process.env.PORT || 3000;
-
-// Health check (Render sleep වෙන්නේ නැති වෙන්න)
 app.get("/health", (req, res) => res.send("OK"));
 
-// Pairing API - Level 1
+const PAIR_TIMEOUT_MS = 90 * 1000; // 🌟 තත්පර 90 (විනාඩි 1 තත්පර 30)
+
 app.post("/api/pair", async (req, res) => {
     const { number } = req.body;
-
-    if (!number) {
-        return res.status(400).json({ error: "Number is required" });
-    }
+    if (!number) return res.status(400).json({ error: "Number is required" });
 
     const cleanNumber = number.replace(/[^0-9]/g, "");
 
@@ -48,51 +43,98 @@ app.post("/api/pair", async (req, res) => {
         const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
 
         let version;
-        try {
-            version = (await fetchLatestWaWebVersion()).version;
-        } catch {
-            version = [2, 3000, 1023223821];
-        }
+        try { version = (await fetchLatestWaWebVersion()).version; }
+        catch { version = [2, 3000, 1023223821]; }
 
         const sock = makeWASocket({
             logger,
             printQRInTerminal: false,
-            // 🌟 LINUX ලෙස Linked Devices වල පෙන්වන්න
-            browser: Browsers.ubuntu("Desktop"),
+            browser: Browsers.ubuntu("Chrome"),
             auth: state,
             version
         });
 
         sock.ev.on("creds.update", saveCreds);
 
-        // Pairing code ඉල්ලන්න
-        const code = await sock.requestPairingCode(cleanNumber);
-        console.log(`\n🔑 [${cleanNumber}] CODE: ${code}\n`);
+        let pairingCodeRequested = false;
+        let isLinked = false;
+        let expireTimer = null;
 
-        // Link වුණාම status එක පෙන්වන්න
-        sock.ev.on("connection.update", (update) => {
-            const { connection, lastDisconnect } = update;
+        // 🌟 Timer එක clear කරන helper
+        const clearExpireTimer = () => {
+            if (expireTimer) {
+                clearTimeout(expireTimer);
+                expireTimer = null;
+            }
+        };
+
+        sock.ev.on("connection.update", async (update) => {
+            const { connection, lastDisconnect, qr } = update;
+
+            // Socket ready වුණාම pairing code ඉල්ලනවා
+            if (qr && !pairingCodeRequested) {
+                pairingCodeRequested = true;
+                try {
+                    const code = await sock.requestPairingCode(cleanNumber);
+                    console.log(`\n🔑 [${cleanNumber}] CODE: ${code} (Expires in 90s)\n`);
+
+                    if (!res.headersSent) {
+                        res.json({
+                            code,
+                            number: cleanNumber,
+                            expiresIn: 90
+                        });
+                    }
+
+                    // 🌟 තත්පර 90කට පස්සේ expire කරන timer එක
+                    expireTimer = setTimeout(async () => {
+                        if (isLinked) return; // Link වෙලා නම් මුකුත් කරන්නේ නෑ
+
+                        console.log(`⏰ [${cleanNumber}] Pairing code expired!`);
+
+                        try {
+                            sock.end(new Error("Pairing timeout"));
+                        } catch {}
+
+                        // Auth folder එක delete කරනවා
+                        try {
+                            fs.rmSync(sessionDir, { recursive: true, force: true });
+                        } catch {}
+                    }, PAIR_TIMEOUT_MS);
+
+                } catch (e) {
+                    console.error("Pair Error:", e);
+                    clearExpireTimer();
+                    if (!res.headersSent) res.status(500).json({ error: e.message });
+                }
+            }
 
             if (connection === "open") {
+                isLinked = true;
+                clearExpireTimer(); // 🌟 Link වුණාම timer එක නවත්වනවා
                 console.log(`✅ [${cleanNumber}] ${config.BOT_NAME} LINKED!`);
             }
 
             if (connection === "close") {
+                clearExpireTimer();
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
-                if (statusCode === DisconnectReason.loggedOut) {
+
+                if (isLinked && statusCode === DisconnectReason.loggedOut) {
                     console.log(`❌ [${cleanNumber}] Logged out`);
                     fs.rmSync(sessionDir, { recursive: true, force: true });
-                } else {
-                    console.log(`🔄 [${cleanNumber}] Disconnected (re-pair needed on restart)`);
+                } else if (!isLinked) {
+                    console.log(`🔄 [${cleanNumber}] Connection closed before linking.`);
+                    // Pair වෙන්න කලින් close වුණා නම් auth folder එකේ ඉතුරු files පිරිසිදු කරන්න
+                    try {
+                        fs.rmSync(sessionDir, { recursive: true, force: true });
+                    } catch {}
                 }
             }
         });
 
-        res.json({ code, number: cleanNumber });
-
     } catch (e) {
         console.error("Pair Error:", e);
-        res.status(500).json({ error: e.message });
+        if (!res.headersSent) res.status(500).json({ error: e.message });
     }
 });
 

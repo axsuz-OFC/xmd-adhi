@@ -24,7 +24,11 @@
     .code-box { display:none; margin-top:22px; padding:20px; border-radius:12px;
                 background:rgba(37,211,102,0.1); border:1px dashed #25D366; text-align:center; }
     .code-box.show { display:block; }
+    .code-box.expired { border-color:#ff5555; background:rgba(255,85,85,0.1); }
     .code { font-size:32px; font-weight:bold; letter-spacing:4px; color:#25D366; margin:8px 0; }
+    .code.expired { color:#ff5555; text-decoration:line-through; }
+    .timer { font-size:13px; color:#ffb84d; margin-top:6px; }
+    .timer.expired { color:#ff5555; font-weight:bold; }
     .info { font-size:12px; color:#aaa; line-height:1.6; margin-top:8px; }
     .err { color:#ff5555; text-align:center; margin-top:14px; font-size:14px; }
 </style>
@@ -40,7 +44,8 @@
     <div class="code-box" id="box">
         <p style="font-size:12px;color:#aaa;">Pairing Code</p>
         <div class="code" id="code">----</div>
-        <p class="info">
+        <div class="timer" id="timer"></div>
+        <p class="info" id="info">
             WhatsApp → <b>Linked Devices</b> → <b>Link with phone number</b><br>
             Enter the code above.
         </p>
@@ -50,15 +55,22 @@
 </div>
 
 <script>
+let countdownInterval = null;
+
 async function pair() {
     const number = document.getElementById('number').value.trim();
     const btn = document.getElementById('btn');
     const err = document.getElementById('err');
     const box = document.getElementById('box');
     const code = document.getElementById('code');
+    const timer = document.getElementById('timer');
 
     err.textContent = '';
-    box.classList.remove('show');
+    box.classList.remove('show', 'expired');
+    code.classList.remove('expired');
+    timer.classList.remove('expired');
+
+    if (countdownInterval) clearInterval(countdownInterval);
 
     if (!number) { err.textContent = 'Enter a phone number.'; return; }
 
@@ -78,6 +90,7 @@ async function pair() {
         } else {
             code.textContent = data.code;
             box.classList.add('show');
+            startCountdown(data.expiresIn || 90);
         }
     } catch {
         err.textContent = 'Network error.';
@@ -85,6 +98,35 @@ async function pair() {
         btn.disabled = false;
         btn.textContent = 'Get Pairing Code';
     }
+}
+
+function startCountdown(seconds) {
+    const timer = document.getElementById('timer');
+    const box = document.getElementById('box');
+    const code = document.getElementById('code');
+    const info = document.getElementById('info');
+
+    let remaining = seconds;
+
+    const update = () => {
+        const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+        const s = String(remaining % 60).padStart(2, '0');
+        timer.textContent = `⏳ Expires in ${m}:${s}`;
+
+        if (remaining <= 0) {
+            clearInterval(countdownInterval);
+            timer.textContent = '⏰ Code expired! Request a new one.';
+            timer.classList.add('expired');
+            code.classList.add('expired');
+            box.classList.add('expired');
+            info.style.display = 'none';
+            return;
+        }
+        remaining--;
+    };
+
+    update();
+    countdownInterval = setInterval(update, 1000);
 }
 </script>
 </body>
