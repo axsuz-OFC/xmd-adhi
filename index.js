@@ -23,6 +23,11 @@ const app = express();
 app.use(bodyParser.json());
 app.use(express.static(__dirname));
 
+// 🌟 මේක අලුතෙන් එකතු කරන්න
+app.get("/", (req, res) => {
+    res.sendFile(path.join(__dirname, "pair.html"));
+});
+
 const PORT = process.env.PORT || 3000;
 
 // Health check (Render sleep වෙන්නේ නැති වෙන්න)
