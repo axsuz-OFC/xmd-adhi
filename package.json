@@ -1,0 +1,14 @@
+{
+  "name": "xmd-adhi",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "6.7.9",
+    "express": "^4.22.3",
+    "body-parser": "^2.4.0",
+    "pino": "^8.21.0"
+  }
+}

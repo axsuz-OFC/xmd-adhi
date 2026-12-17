@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>𝗫𝗠𝗗 𝗔𝗗𝗛𝗜 - Pair</title>
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+    body { min-height:100vh; display:flex; align-items:center; justify-content:center;
+           background:linear-gradient(135deg,#0f0f1a,#1a1a2e); color:#fff; }
+    .card { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1);
+            border-radius:20px; padding:40px; width:90%; max-width:400px; backdrop-filter:blur(10px); }
+    h1 { text-align:center; font-size:26px; margin-bottom:6px;
+         background:linear-gradient(90deg,#25D366,#128C7E);
+         -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .sub { text-align:center; font-size:12px; color:#888; margin-bottom:28px; }
+    input { width:100%; padding:14px; border-radius:10px; border:1px solid rgba(255,255,255,0.15);
+            background:rgba(0,0,0,0.3); color:#fff; font-size:16px; margin-bottom:14px; outline:none; }
+    input:focus { border-color:#25D366; }
+    button { width:100%; padding:14px; border:none; border-radius:10px;
+             background:linear-gradient(90deg,#25D366,#128C7E); color:#fff;
+             font-size:16px; font-weight:bold; cursor:pointer; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .code-box { display:none; margin-top:22px; padding:20px; border-radius:12px;
+                background:rgba(37,211,102,0.1); border:1px dashed #25D366; text-align:center; }
+    .code-box.show { display:block; }
+    .code { font-size:32px; font-weight:bold; letter-spacing:4px; color:#25D366; margin:8px 0; }
+    .info { font-size:12px; color:#aaa; line-height:1.6; margin-top:8px; }
+    .err { color:#ff5555; text-align:center; margin-top:14px; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="card">
+    <h1>𝗫𝗠𝗗 𝗔𝗗𝗛𝗜</h1>
+    <p class="sub">Level 1 • Link Device</p>
+
+    <input type="tel" id="number" placeholder="Phone number (e.g. 94704536039)" />
+    <button id="btn" onclick="pair()">Get Pairing Code</button>
+
+    <div class="code-box" id="box">
+        <p style="font-size:12px;color:#aaa;">Pairing Code</p>
+        <div class="code" id="code">----</div>
+        <p class="info">
+            WhatsApp → <b>Linked Devices</b> → <b>Link with phone number</b><br>
+            Enter the code above.
+        </p>
+    </div>
+
+    <p class="err" id="err"></p>
+</div>
+
+<script>
+async function pair() {
+    const number = document.getElementById('number').value.trim();
+    const btn = document.getElementById('btn');
+    const err = document.getElementById('err');
+    const box = document.getElementById('box');
+    const code = document.getElementById('code');
+
+    err.textContent = '';
+    box.classList.remove('show');
+
+    if (!number) { err.textContent = 'Enter a phone number.'; return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+
+    try {
+        const res = await fetch('/api/pair', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ number })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+            err.textContent = data.error || 'Failed.';
+        } else {
+            code.textContent = data.code;
+            box.classList.add('show');
+        }
+    } catch {
+        err.textContent = 'Network error.';
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Get Pairing Code';
+    }
+}
+</script>
+</body>
+</html>
