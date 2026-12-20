@@ -3,6 +3,7 @@ import { getDB } from "./mongo.js";
 import { ui } from "./ui.js";
 import config from "./config.js";
 import { handleButtonReply } from "./welcome.js";
+import { handleListReply } from "./list-handler.js";
 
 const cooldowns = new Map();
 
@@ -12,9 +13,13 @@ export async function handleMessage(sock, mek, cleanNumber) {
         if (mek.key.remoteJid === "status@broadcast") return;
         if (mek.key.fromMe) return;
 
-        // 🌟 Button reply check (මුලින්ම)
-        const handled = await handleButtonReply(sock, mek, cleanNumber);
-        if (handled) return;
+        // 🌟 1. List reply (download selection) — මුලින්ම
+        const handledList = await handleListReply(sock, mek, cleanNumber);
+        if (handledList) return;
+
+        // 🌟 2. Button reply (welcome buttons / menu buttons)
+        const handledBtn = await handleButtonReply(sock, mek, cleanNumber);
+        if (handledBtn) return;
 
         const from = mek.key.remoteJid;
         const isGroup = from.endsWith("@g.us");
@@ -62,7 +67,7 @@ export async function handleMessage(sock, mek, cleanNumber) {
         // Cooldown
         const cdKey = `${cleanNumber}:${senderNumber}:${cmdName}`;
         const now = Date.now();
-        const cdMs = command.cooldown * 1000;
+        const cdMs = (command.cooldown || 3) * 1000;
         if (cooldowns.has(cdKey)) {
             const remaining = cdMs - (now - cooldowns.get(cdKey));
             if (remaining > 0) {
