@@ -1,5 +1,7 @@
+import baileys from "@whiskeysockets/baileys";
+const { initAuthCreds, BufferJSON, proto } = baileys;
+
 import { getDB } from "./mongo.js";
-import { initAuthCreds, BufferJSON, proto } from "@whiskeysockets/baileys";
 
 export async function useMongoAuthState(number) {
     const db = getDB();
