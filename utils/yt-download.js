@@ -1,4 +1,4 @@
-import ytdl from "@distube/ytdl-core";
+import * as ytdl from "@distube/ytdl-core";
 import ffmpeg from "fluent-ffmpeg";
 import ffmpegPath from "ffmpeg-static";
 import fs from "fs";
